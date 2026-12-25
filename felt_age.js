@@ -59,21 +59,29 @@
   // Kept while the page is open, so that the answers are still there after visiting another tab.
   let saved = {answers: {}, age: '', felt: '', shown: false};
 
+  // The sentences under the number. "typical" is the value on the 2014 line for that age.
+  function meaning(age, predicted, typical, exact) {
+    const gap = Math.abs(predicted - typical), side = predicted < age ? 'younger than' : predicted > age ? 'older than' : 'the same as';
+    return `Your answers are like those of people who feel about ${predicted}. That is ${side} your age, ${age}. People aged ${age} typically feel about ${typical}, so your result is ` + (Math.abs(exact) < 1
+      ? 'close to what is typical for your age.'
+      : `about ${gap} ${gap === 1 ? 'year' : 'years'} ${exact > 0 ? 'older' : 'younger'} than is typical for your age.`);
+  }
+
   // Rows of ages on one scale. The marked row is the predicted felt age.
   function chart(rows) {
     const ages = rows.map(r => r[1]), low = Math.floor((Math.min(...ages) - 3) / 10) * 10, high = Math.ceil((Math.max(...ages) + 3) / 10) * 10;
     return `<div class="fa-chart">${rows.map(([name, age, main]) => `<div class="fa-row${main ? ' fa-main' : ''}"><span>${name}</span><strong>${age}</strong><div class="fa-track"><i style="left:${100 * (age - low) / (high - low)}%"></i></div></div>`).join('')}<div class="fa-ends"><span>${low} years</span><span>${high} years</span></div></div>`;
   }
-  const rowsFor = (names, age, felt, predicted, expected) => [[names[0], age], ...(felt ? [[names[1], felt]] : []), ['Predicted felt age', predicted, true], [`Expected at age ${age}`, expected]];
+  const rowsFor = (names, age, felt, predicted, expected) => [[names[0], age], ...(felt ? [[names[1], felt]] : []), ['Predicted felt age', predicted, true], [`Typical at age ${age}`, expected]];
 
   const question = ([id, text, options]) => `<fieldset class="fa-question" id="fa-q-${id}"><legend>${text}</legend><div class="fa-options fa-options-${options.length}">${options.map((o, i) =>
     `<div><input type="radio" name="fa-${id}" id="fa-${id}-${i + 1}" value="${i + 1}" data-question="${id}" ${saved.answers[id] === i + 1 ? 'checked' : ''}><label for="fa-${id}-${i + 1}">${o}</label></div>`).join('')}</div></fieldset>`;
 
   function markup() {
     return `<header class="view-heading"><h1>What is your felt age?</h1>
-      <p class="lede">People in our study felt about 10 years younger than they were, on average. Answer 26 questions to see an estimate of the age you feel, and how it compares with what is expected for people your age.</p>
+      <p class="lede">People in our study felt about 10 years younger than they were, on average. Answer 26 questions to see an estimate of the age you feel, and how it compares with what is typical for people your age.</p>
       <p class="subtle fa-note">It is for people aged 50 to 100. Your answers stay on this device. The estimate uses our finished felt-age model. The other tabs show how we chose the survey variables and planned the measures.</p></header>
-    <details class="rationale-overview fa-example"><summary>Example: what a result looks like</summary><div class="journey-graphic">${chart(rowsFor(['Age', 'Age this person says they feel'], 70, 58, 64, 60))}<p>This person’s answers are like those of people who feel about 4 years older than others aged 70. This is an example, not a real person.</p></div></details>
+    <details class="rationale-overview fa-example"><summary>Example: what a result looks like</summary><div class="journey-graphic">${chart(rowsFor(['Age', 'Age this person says they feel'], 70, 58, 64, 60))}<p>This person’s answers are like those of people who feel about 64. That is younger than their age, 70. People aged 70 typically feel about 60, so the result is about 4 years older than is typical for that age. This is an example, not a real person.</p></div></details>
     <div class="fa-progress"><span id="fa-count"></span><div><i id="fa-fill"></i></div></div>
     <form id="fa-form" novalidate autocomplete="off">
       <section class="journey-graphic fa-group"><h2>Your age</h2>
@@ -89,7 +97,7 @@
       <div class="journey-graphic" id="fa-chart"></div>
     </section>
     <section class="inventory fa-about"><h2>About this estimate</h2><div class="fa-facts">
-      <article><h3>What it means</h3><p>Higher than expected means you answered like people who feel older than others their age. Lower means you answered like people who feel younger.</p></article>
+      <article><h3>What it means</h3><p>Higher than typical means you answered like people who feel older than others their age. Lower means you answered like people who feel younger.</p></article>
       <article><h3>What it does not mean</h3><p>This is not medical advice. It does not show how healthy you are, how fast you are aging or how long you will live. Talk to a doctor about any health worries.</p></article>
       <article><h3>How it was made</h3><p>We built the formula from the answers of 3,813 people in 2014 and tested it in 3,704 other people in 2016.</p></article>
       <article><h3>How accurate it is</h3><p>The estimate is off by 7.6 years on average.</p></article>
@@ -129,11 +137,9 @@
     function hideResult() { saved.shown = false; result.hidden = true; }
     function showResult() {
       const years = whole(age), said = felt.value.trim() ? whole(felt) : 0, r = estimate(years, saved.answers);
-      const predicted = Math.round(r.predicted), expected = Math.round(r.expected), exact = r.predicted - r.expected, gap = Math.abs(predicted - expected);
+      const predicted = Math.round(r.predicted), expected = Math.round(r.expected), exact = r.predicted - r.expected;
       $('number').textContent = predicted;
-      $('meaning').textContent = `The expected value for people aged ${years} is about ${expected}. ` + (Math.abs(exact) < 1
-        ? 'Your estimate is close to that.'
-        : `Your answers are like those of people who feel about ${gap} ${gap === 1 ? 'year' : 'years'} ${exact > 0 ? 'older' : 'younger'} than others your age.`);
+      $('meaning').textContent = meaning(years, predicted, expected, exact);
       $('said').textContent = said ? `You said you feel ${said}. The two numbers can differ, because the estimate does not use that answer.` : '';
       $('said').hidden = !said;
       $('chart').innerHTML = chart(rowsFor(['Your age', 'Age you say you feel'], years, said, predicted, expected));
@@ -192,5 +198,5 @@
     if (saved.shown) showResult();
   }
 
-  window.FELT_AGE_VIEW = {markup, wire, estimate};
+  window.FELT_AGE_VIEW = {markup, wire, estimate, meaning};
 })();
